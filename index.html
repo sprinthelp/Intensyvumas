@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprinto intensyvumo skaičiuoklė</title>
+<style>
+:root{--bg:#0f1419;--panel:#171e26;--line:#2a3441;--text:#e8edf2;--mute:#8b98a7;--acc:#2ee6a6;--accbg:rgba(46,230,166,.14);--warn:#ffb454}
+@media (prefers-color-scheme:light){:root{--bg:#f2f5f8;--panel:#fff;--line:#d5dce4;--text:#10171e;--mute:#5d6b79;--acc:#00946a;--accbg:rgba(0,148,106,.12);--warn:#b36a00}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.5rem;margin:0 0 2px;letter-spacing:.02em}
+.sub{color:var(--mute);font-size:.9rem;margin-bottom:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;color:var(--mute);margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label{display:block;font-size:.8rem;color:var(--mute);margin-bottom:4px}
+input,select{width:100%;font:inherit;font-size:1.15rem;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+input:focus,select:focus{outline:2px solid var(--acc);outline-offset:0}
+.range{display:flex;gap:8px;align-items:center}.range span{color:var(--mute)}
+.results{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.res{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px}
+.res .k{font-size:.78rem;color:var(--mute)}
+.res .v{font-size:2.2rem;font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums;line-height:1.15}
+.res .u{font-size:.9rem;color:var(--mute);font-weight:400;margin-left:4px}
+.tag{display:inline-block;font-size:.75rem;border:1px solid var(--line);border-radius:99px;padding:2px 10px;color:var(--mute);margin-top:8px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:9px 12px;border-bottom:1px solid var(--line);font-size:1.05rem}
+th{font-size:.78rem;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+tr.in td{background:var(--accbg);font-weight:700;color:var(--acc)}
+tr.sel td{box-shadow:inset 3px 0 0 var(--acc)}
+.actual{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end}
+.actual>div{flex:1 1 180px}
+.err{color:var(--warn);font-size:.85rem;min-height:1.2em;margin-top:8px}
+button{font:inherit;font-weight:600;padding:10px 22px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer}
+button:hover{border-color:var(--acc);color:var(--acc)}
+.note{color:var(--mute);font-size:.82rem;font-style:italic}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><h1>Sprinto intensyvumo skaičiuoklė</h1><div class="sub" id="methodName"></div></div>
+    <button id="reset" type="button">Atstatyti</button>
+  </div>
+
+  <div class="card">
+    <h2>Įvestis</h2>
+    <div class="grid">
+      <div><label for="dist">Distancija (m)</label><input id="dist" inputmode="decimal" autocomplete="off"></div>
+      <div><label for="ref">Atskaitos laikas (s)</label><input id="ref" inputmode="decimal" autocomplete="off"></div>
+      <div><label for="timing">Laiko matavimo būdas</label>
+        <select id="timing"><option>Elektroninis matavimas</option><option>Rankinis matavimas</option></select></div>
+      <div><label for="int">Tikslinis intensyvumas (%)</label><input id="int" inputmode="decimal" autocomplete="off"></div>
+      <div><label>Tikslinio intensyvumo ribos (%)</label>
+        <div class="range"><input id="from" inputmode="decimal" aria-label="Nuo" autocomplete="off"><span>–</span><input id="to" inputmode="decimal" aria-label="Iki" autocomplete="off"></div></div>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card">
+    <h2>Rezultatai</h2>
+    <div class="results">
+      <div class="res"><div class="k">Atskaitos vidutinis greitis</div><div><span class="v" id="rVel">–</span><span class="u">m/s</span></div></div>
+      <div class="res"><div class="k">Tikslinis laikas</div><div><span class="v" id="tTime">–</span><span class="u">s</span></div></div>
+      <div class="res"><div class="k">Tikslinio laiko ribos</div><div><span class="v" id="tRange">–</span><span class="u">s</span></div></div>
+      <div class="res"><div class="k">Tikslinis vidutinis greitis</div><div><span class="v" id="tVel">–</span><span class="u">m/s</span></div></div>
+    </div>
+    <span class="tag" id="timingTag"></span>
+  </div>
+
+  <div class="card">
+    <h2>Intensyvumo lentelė</h2>
+    <table>
+      <thead><tr><th>Intensyvumas (%)</th><th>Laikas (s)</th><th>Greitis (m/s)</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Faktinis intensyvumas</h2>
+    <div class="actual">
+      <div><label for="act">Faktinis laikas (s)</label><input id="act" inputmode="decimal" autocomplete="off"></div>
+      <div class="res"><div class="k">Faktinis intensyvumas</div><div><span class="v" id="aInt">–</span><span class="u">%</span></div></div>
+    </div>
+  </div>
+
+  <p class="note">Intensyvumas skaičiuojamas pagal maksimalaus bėgimo per pasirinktą distanciją vidutinį greitį, o ne pagal maksimalų sprinto greitį (MSS).</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- Methods registry (add new methodologies here) ----------
+     Each method provides:
+       name        – display name
+       refVelocity({distance, refTime})            -> m/s
+       timeAt(intensity, {distance, refTime})      -> s
+       velocityAt(intensity, {distance, refTime})  -> m/s
+       actualIntensity(actualTime, {distance, refTime}) -> %
+  */
+  var METHODS = {
+    avgDistanceVelocity: {
+      name: "Metodas 01 – Vidutinis distancijos greitis",
+      refVelocity: function(p){ return p.distance / p.refTime; },
+      timeAt: function(i, p){ return p.refTime / (i / 100); },
+      velocityAt: function(i, p){ return (p.distance / p.refTime) * i / 100; },
+      actualIntensity: function(t, p){ return p.refTime / t * 100; }
+    }
+  };
+  var ACTIVE = "avgDistanceVelocity";
+  var TABLE_STEPS = [60,65,70,75,80,85,90,92,95,98,100];
+  var DEFAULTS = {dist:"", ref:"", timing:"Elektroninis matavimas", int:"", from:"", to:"", act:""};
+
+  var $ = function(id){ return document.getElementById(id); };
+  var ids = ["dist","ref","timing","int","from","to","act"];
+
+  function num(v){
+    if (v == null) return NaN;
+    v = String(v).trim().replace(",", ".");
+    if (v === "") return NaN;
+    return /^-?\d*\.?\d+$/.test(v) ? parseFloat(v) : NaN;
+  }
+  function f2(x){ return isFinite(x) ? x.toFixed(2) : "–"; }
+
+  function calc(){
+    var m = METHODS[ACTIVE];
+    var p = {distance: num($("dist").value), refTime: num($("ref").value)};
+    var inten = num($("int").value), lo = num($("from").value), hi = num($("to").value);
+    var act = num($("act").value);
+    var errs = [];
+
+    var base = p.distance > 0 && p.refTime > 0;
+    if (!base) {
+      if ($("dist").value.trim() !== "" && !(p.distance > 0)) errs.push("Distancija turi būti teigiamas skaičius.");
+      if ($("ref").value.trim() !== "" && !(p.refTime > 0)) errs.push("Atskaitos laikas turi būti teigiamas skaičius.");
+    }
+    if (isFinite(inten) && inten <= 0) { errs.push("Tikslinis intensyvumas turi būti didesnis už 0."); inten = NaN; }
+    if (isFinite(lo) && lo <= 0) { errs.push("Ribų reikšmės turi būti didesnės už 0."); lo = NaN; }
+    if (isFinite(hi) && hi <= 0) { errs.push("Ribų reikšmės turi būti didesnės už 0."); hi = NaN; }
+    if (isFinite(lo) && isFinite(hi) && lo > hi) { var t = lo; lo = hi; hi = t; }
+
+    $("methodName").textContent = m.name;
+    $("timingTag").textContent = "Matavimas: " + $("timing").value + " (tik informacinis, pataisos netaikomos)";
+    $("err").textContent = errs.join(" ");
+
+    $("rVel").textContent = base ? f2(m.refVelocity(p)) : "–";
+    $("tTime").textContent = base && isFinite(inten) ? f2(m.timeAt(inten, p)) : "–";
+    $("tVel").textContent = base && isFinite(inten) ? f2(m.velocityAt(inten, p)) : "–";
+
+    if (base && isFinite(lo) && isFinite(hi)) {
+      var fast = m.timeAt(hi, p), slow = m.timeAt(lo, p);
+      $("tRange").textContent = f2(fast) + "–" + f2(slow);
+    } else $("tRange").textContent = "–";
+
+    $("aInt").textContent = base && act > 0 ? f2(m.actualIntensity(act, p)) : "–";
+
+    var rows = "";
+    TABLE_STEPS.forEach(function(s){
+      var inRange = isFinite(lo) && isFinite(hi) && s >= lo && s <= hi;
+      var sel = isFinite(inten) && Math.abs(s - inten) < 1e-9;
+      rows += '<tr class="' + (inRange ? "in " : "") + (sel ? "sel" : "") + '"><td>' + s + '</td><td>' +
+        (base ? f2(m.timeAt(s, p)) : "–") + '</td><td>' + (base ? f2(m.velocityAt(s, p)) : "–") + '</td></tr>';
+    });
+    $("tbody").innerHTML = rows;
+  }
+
+  function reset(){
+    ids.forEach(function(id){ $(id).value = DEFAULTS[id]; });
+    calc();
+  }
+
+  ids.forEach(function(id){
+    $(id).addEventListener("input", calc);
+    $(id).addEventListener("change", calc);
+  });
+  $("reset").addEventListener("click", reset);
+  reset();
+})();
+</script>
+</body>
+</html>
